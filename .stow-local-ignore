@@ -1,0 +1,16 @@
+\.git
+\.gitignore
+\.gitmodules
+
+^/README.*
+^/LICENSE.*
+^/COPYING
+
+bootstrap.sh
+flatpaks.sh
+toolchains.sh
+
+pkgs.txt
+
+AGENTS.md
+STATE.md
