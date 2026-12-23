@@ -88,23 +88,19 @@ Pin-Priority: 500
 EOF
 
 sudo apt-get update
-# Hold back only NetworkManager while the package set installs: started with
-# no managed connection it takes over /etc/resolv.conf and leaves DNS empty.
-# Everything else starts normally, and the final reboot starts NM configured.
-sudo tee /usr/sbin/policy-rc.d >/dev/null <<'EOF'
-#!/bin/sh
-case "$1" in
-  *NetworkManager*) exit 101 ;;
-esac
-exit 0
+# NetworkManager starts while the package set installs and would otherwise
+# take over /etc/resolv.conf before it manages any connection, leaving DNS
+# empty. Tell it not to manage resolv.conf for now; the final NM config is
+# written later and applies at the reboot.
+sudo mkdir -p /etc/NetworkManager/conf.d
+sudo tee /etc/NetworkManager/conf.d/00-rc-manager-unmanaged.conf >/dev/null <<'EOF'
+[main]
+rc-manager=unmanaged
 EOF
-sudo chmod 0755 /usr/sbin/policy-rc.d
-trap 'sudo rm -f /usr/sbin/policy-rc.d' EXIT
 mapfile -t packages < <(sed -E 's/#.*$//; s/^[[:space:]]+//; s/[[:space:]]+$//' pkgs.txt | grep -v '^$')
 sudo apt-get -y install "${packages[@]}"
 sudo apt-get -y install librewolf mullvad-browser
-sudo rm -f /usr/sbin/policy-rc.d
-trap - EXIT
+sudo rm -f /etc/NetworkManager/conf.d/00-rc-manager-unmanaged.conf
 sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 
 # System configuration
