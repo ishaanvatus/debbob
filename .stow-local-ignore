@@ -11,8 +11,3 @@ flatpaks.sh
 toolchains.sh
 
 pkgs.txt
-
-AGENTS.md
-STATE.md
-
-^/fedora_dotfiles
