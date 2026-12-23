@@ -16,13 +16,16 @@
     - Have working networking during and after installation: Ethernet, USB tethering, or Wi-Fi with firmware available.
     - Optional LUKS/partitioning layout (adapt to your disk):
 
-        | Mount point | Label | Type | Suggested size |
-        |-------------|-------|------|----------------|
+        | Mount point | Label | Type / Debian `Use as` | Suggested size |
+        |-------------|-------|-------------------------|----------------|
         | `/boot` | boot | ext4 | 2 GiB |
-        | `/boot/efi` | esp | EFI system partition | 1 GiB |
+        | `/boot/efi` | esp (optional) | EFI System Partition | 1 GiB |
         | — | vg_HOSTNAME | LUKS encrypted volume group | Rest of device |
-        | `[SWAP]` | swap | Logical volume: Linux swap | RAM size + a bit more (1.5x RAM for hibernation) |
-        | `/` | root | Logical volume: Linux ext4 root | Remaining space after swap |
+        | `[SWAP]` | swap | swap logical volume | RAM size + a bit more (1.5x RAM for hibernation) |
+        | `/` | root | ext4 logical volume | Remaining space after swap |
+
+        - Debian's partitioner labels this setting **Use as**, not a separate partition type. For the ESP, create a ~1 GiB partition on a GPT disk and select **Use as: EFI System Partition** (mounted at `/boot/efi`); the **Label** field is optional and can be left blank or set to `esp`.
+        - The **EFI System Partition** option only appears when the installer was booted in UEFI mode. If it is missing, check your firmware boot mode (disable CSM/legacy boot and boot the installer in UEFI mode) and ensure the disk uses a GPT partition table. Debian's guided partitioning also creates an ESP automatically in UEFI mode.
 
     - Create a normal non-root user and make sure it can use `sudo`. The script must be run as that user, not root.
 - Before running `bootstrap.sh`, you need `sudo`, `git`, `ca-certificates`, a working network, and a console login as your normal user. If `sudo` is not configured yet, as root run:
@@ -50,11 +53,12 @@
     - create user directories, download the Mononoki Nerd Font, and generate PNG wallpaper/lock images;
     - remove conflicting default login shell files (`~/.bashrc`, `~/.bash_profile`, `~/.profile`) and run GNU Stow (`stow --target="$HOME" .`), matching the original workflow;
     - enable `waybar.service`, `swaync.service`, and `kanshi.service` as systemd user services;
-    - run `toolchains.sh` and reboot.
+    - build Neovim `v0.12.7` from source (plus rustup and nvm) via `toolchains.sh`;
+    - reboot.
 - After the reboot, select the **Sway** session at the SDDM login screen.
 - NetworkManager replaces ifupdown (`networking.service` is disabled). If a Wi-Fi connection that was configured only in `/etc/network/interfaces` is not automatically picked up after reboot, reconnect using `nmtui`, `nmcli`, or the NetworkManager applet.
 - The script may ask for your sudo password at the start; it needs network access for apt, the font download, and the user-local toolchain installers.
-- `toolchains.sh` runs near the end and installs rustup (stable/default profile, `--no-modify-path`) and nvm (`PROFILE=/dev/null`) noninteractively as your user. It never modifies the stowed `.bashrc`/`.profile`; those files load `~/.cargo/env` and nvm only if present.
+- `toolchains.sh` runs near the end as your user. It installs rustup (stable/default profile, `--no-modify-path`), nvm (`PROFILE=/dev/null`), and builds Neovim `v0.12.7` from source into `~/.local` (Debian 13 ships 0.10.4, which is too old for `vim.pack`). It never modifies the stowed `.bashrc`/`.profile`; those files load `~/.cargo/env` and nvm only if present.
 - Desktop services: Debian's `waybar` package ships `waybar.service` and `sway-notification-center` ships `swaync.service`. Sway's config imports the Wayland/DBus environment before starting `sway-session.target`, so the user services inherit `WAYLAND_DISPLAY`. Sway's own `bar` block is removed; `$mod+n` toggles Waybar with `pkill -USR1 -x waybar`. The color-picker binding (`$mod+g`) is commented out because `grimpicker` is not packaged in Debian 13.
 
 > ### Remap keys using hwdb
@@ -146,10 +150,10 @@ docker run --name searxng -d \
     bash flatpaks.sh
     ```
 - `chafa` for `lf` previews: install Debian's `chafa` package (`sudo apt install chafa`); JXL previews require an upstream build with libjxl if needed (avoid replacing dpkg-managed files).
-- Neovim plugins require **Neovim 0.12+**:
-    - `.config/nvim` uses `vim.pack` (added in Neovim 0.12) and the `nvim-treesitter` `setup`/`install` API.
-    - Debian 13 ships Neovim 0.10.4. With it, `.config/nvim` stays loadable: plugins, treesitter, and the gruvbox colorscheme are skipped with a one-time warning; options and keymaps still apply.
-    - If you need the full plugin setup, install a newer Neovim user-locally (for example under `~/.local`, which is already first in `PATH`) rather than replacing `/usr/bin/nvim` or adding random apt repositories. Read Don't Break Debian before doing so.
+- Neovim is built from source by `toolchains.sh`:
+    - Debian 13 ships Neovim 0.10.4, which predates `vim.pack` (Neovim 0.12+). The script clones the pinned `v0.12.7` tag and installs it to `~/.local` (`~/.local/bin` is first in `PATH`).
+    - `.config/nvim` is otherwise identical to the Fedora reference and uses `vim.pack` plus the `nvim-treesitter` `setup`/`install` API.
+    - If you skip `toolchains.sh`, install Neovim 0.12+ yourself; do not replace `/usr/bin/nvim` with a random apt repository build. Read Don't Break Debian first.
 - [Anki](https://apps.ankiweb.net/#downloads), [instructions](https://docs.ankiweb.net/platform/linux/installing.html)
 - [Vial](https://get.vial.today/download/)
     - put in ~/.local/bin and chmod u+x the appimage 
@@ -168,6 +172,11 @@ docker run --name searxng -d \
 - Not packaged in Debian 13 (optional/manual; do not add random apt repositories):
     - `adw-gtk3-theme` (GTK theme), `grimpicker` (color picker, `$mod+g` is disabled), MakeMKV, Fedora Media Writer, `rpi-imager`, Waydroid, and `protontricks` (optional via Flatpak/upstream if you accept manual installation).
 - `terminus-fonts-console` is replaced by Debian's `fonts-terminus` package (TTF fonts).
+- Package mapping notes:
+    - `NetworkManager-tui` is provided by Debian's `network-manager` (`nmtui`).
+    - `SwayNotificationCenter-bash-completion` is included in `sway-notification-center`.
+    - `plymouth-theme-spinfinity` is included in `plymouth-themes`.
+    - `google-noto-emoji-fonts` has no separate Debian package; `fonts-noto-color-emoji` covers emoji rendering.
 
 ### Ungoogled Chromium 
 - Use [NeverDecaf's chromium web store extension](https://github.com/NeverDecaf/chromium-web-store).

@@ -89,7 +89,6 @@ nwg-look
 wdisplays
 
 # CLI / utilities
-neovim
 htop
 btop
 fastfetch
@@ -112,6 +111,8 @@ pandoc
 
 # Development
 build-essential
+cmake
+gettext
 pkgconf
 meson
 ninja-build
